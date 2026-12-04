@@ -110,6 +110,7 @@
         <h2>Why "100% Benchmark" Models Failed &amp; Key Lessons</h2>
         <ul>
           <li><strong>Spark 4B &amp; Dory 4B</strong> hit 1.00 on structured knowledge, but burned 8,192 tokens in <code>&lt;think&gt;</code> loops on UI &amp; YouTube demos (0 chars).</li>
+          <li><strong>Why Bonsai &amp; Flint Were Retired:</strong> <strong>Bonsai 2.5 27B</strong> ran at just <code>11.0 tok/s</code> (4.5× slower than Qwen4) with <code>0.92</code> RAG v2; <strong>Flint</strong> scored lowest on RAG v2 (<code>0.83</code>, failed <code>tsc</code>) and Creativity (<code>0.44</code>) at <code>38–40 tok/s</code>.</li>
           <li><strong>Static checks lie:</strong> <code>node --check</code> + live browser execution caught <code>SyntaxError</code> and <code>IndexSizeError</code> bugs.</li>
           <li><strong>2-Round Vision:</strong> Spec extraction + HTML generation let <strong>Qwen4-35B-A3B Vision</strong> hit <strong>1.00 (7/7)</strong> on 8 GB VRAM.</li>
         </ul>
