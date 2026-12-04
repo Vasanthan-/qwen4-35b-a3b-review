@@ -1,3 +1,12 @@
+---
+title: Qwen4-35B-A3B 8GB VRAM Review
+emoji: 🚀
+colorFrom: blue
+colorTo: purple
+sdk: static
+pinned: false
+---
+
 # 8 GB VRAM Reality Check: Why Only 3 Local Models Survived End-to-End Testing
 
 ## Executive Summary
