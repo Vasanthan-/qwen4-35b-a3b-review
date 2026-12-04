@@ -5,107 +5,153 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>8 GB VRAM Local AI Study — Qwen4-35B-A3B</title>
   <style>
-    :root { --bg:#070913; --panel:#111633; --border:rgba(255,255,255,0.1); --text:#f1f5f9; --muted:#94a3b8; --cyan:#22d3ee; --emerald:#34d399; --pink:#f43f5e; }
+    :root { --bg:#070913; --panel:#101530; --panel2:#151b3d; --border:rgba(255,255,255,0.09); --text:#f1f5f9; --muted:#94a3b8; --cyan:#22d3ee; --emerald:#34d399; --pink:#f43f5e; }
     * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.65; padding:36px 20px; }
-    .wrap { max-width:1040px; margin:0 auto; }
-    h1 { font-size:30px; margin-bottom:8px; }
-    .sub { color:var(--muted); margin-bottom:28px; font-size:14px; }
-    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:22px 24px; margin-bottom:20px; }
-    h2 { font-size:18px; margin-bottom:12px; color:var(--cyan); }
-    p, li { font-size:14px; color:#cbd5e1; }
-    ul, ol { padding-left:20px; space-y:6px; }
-    li { margin-bottom:8px; }
-    table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; font-variant-numeric:tabular-nums; }
-    th { text-align:left; padding:10px 12px; color:var(--muted); font-size:11px; text-transform:uppercase; border-bottom:1px solid var(--border); }
-    td { padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.05); }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:radial-gradient(circle at 10% 10%,rgba(34,211,238,0.08),transparent 35%),var(--bg); color:var(--text); line-height:1.55; padding:20px 24px; }
+    .topbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--border); margin-bottom:18px; }
+    .topbar h1 { font-size:22px; font-weight:700; }
+    .sub { color:var(--muted); font-size:12px; }
+    .layout { display:grid; grid-template-columns:1.35fr 1fr; gap:18px; align-items:start; }
+    .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:16px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px 18px; margin-bottom:16px; }
+    .kpi-title { font-size:11px; text-transform:uppercase; color:var(--muted); letter-spacing:0.04em; }
+    .kpi-val { font-size:20px; font-weight:700; margin-top:4px; color:#fff; }
+    .kpi-sub { font-size:12px; color:var(--emerald); margin-top:2px; }
+    h2 { font-size:15px; margin-bottom:10px; color:var(--cyan); display:flex; justify-content:space-between; align-items:center; }
+    .search { background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:6px 10px; color:#fff; font-size:12px; width:200px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
+    th { text-align:left; padding:8px; color:var(--muted); font-size:10px; text-transform:uppercase; border-bottom:1px solid var(--border); }
+    td { padding:8px; border-bottom:1px solid rgba(255,255,255,0.04); }
     .s100 { color:var(--emerald); font-weight:700; }
     .sfail { color:var(--pink); font-weight:600; }
-    .links { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
-    a { color:#070913; background:var(--cyan); text-decoration:none; padding:7px 13px; border-radius:8px; font-size:13px; font-weight:600; }
-    a.alt { background:var(--emerald); }
-    a:hover { opacity:0.9; }
-    code { background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:5px; font-size:12px; }
+    .btn-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    button.demo { background:var(--panel2); color:#e2e8f0; border:1px solid var(--border); padding:6px 10px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; }
+    button.demo:hover, button.demo.active { background:var(--cyan); color:#070913; border-color:var(--cyan); }
+    button.demo.ui { border-color:rgba(52,211,153,0.35); color:var(--emerald); }
+    button.demo.ui:hover, button.demo.ui.active { background:var(--emerald); color:#070913; }
+    .preview { position:sticky; top:16px; background:var(--panel); border:1px solid var(--border); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; height:calc(100vh - 110px); min-height:540px; }
+    .preview-head { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--border); background:var(--panel2); font-size:13px; font-weight:600; }
+    .preview-head a { color:var(--cyan); text-decoration:none; font-size:12px; }
+    iframe { flex:1; width:100%; border:none; background:#050814; }
+    ul { padding-left:18px; font-size:13px; color:#cbd5e1; }
+    li { margin-bottom:6px; }
+    @media (max-width:1050px) { .layout { grid-template-columns:1fr; } .preview { position:static; height:520px; } }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>8 GB VRAM Reality Check: Why Only 3 Local Models Survived End-to-End Testing</h1>
-    <p class="sub">Desktop 8 GB VRAM • LAN Qdrant + bge-m3 + Desktop BM25 (192.168.1.9) • llama-b12973-bin-win-cuda-12.4-x64</p>
-
-    <div class="card">
-      <h2>Executive Summary</h2>
-      <p>Out of 8 models tested across grounded coding, official docs, 5-domain knowledge, real-work production, self-contained 2026 UI, vision UI, and interactive YouTube visual demos, <strong>only 3 survived end-to-end</strong>: <strong>Qwen4-35B-A3B (UD-Q3_K_XL)</strong>, <strong>Ornith 35B</strong>, and <strong>Qwen3.5 4B</strong>.</p>
+  <div class="topbar">
+    <div>
+      <h1>8 GB VRAM Reality Check: Qwen4-35B-A3B vs. The Local Field</h1>
+      <div class="sub">LAN Qdrant + bge-m3 + Desktop BM25 (192.168.1.9) • llama-b12973-bin-win-cuda-12.4-x64</div>
     </div>
-
-    <div class="card">
-      <h2>Full Benchmark Matrix (All Tested &amp; Retired Models)</h2>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr><th>Model</th><th>RAG v2</th><th>Docs</th><th>5-Domain</th><th>Real-Work</th><th>UI (Text)</th><th>YouTube Demos</th><th>Creativity</th><th>Verdict</th></tr>
-          </thead>
-          <tbody>
-            <tr><td><strong>Qwen4-35B-A3B</strong></td><td class="s100">1.00</td><td class="s100">1.00</td><td class="s100">1.00</td><td class="s100">1.00</td><td class="s100">1.00 (7/7)</td><td class="s100">1.00 (4/4)</td><td class="s100">0.67 (#1)</td><td><strong>#1 Overall Survivor</strong></td></tr>
-            <tr><td><strong>Ornith 35B</strong></td><td>0.92</td><td class="s100">1.00</td><td>0.93</td><td class="s100">1.00</td><td class="s100">1.00 (7/7)</td><td class="s100">1.00 (4/4)</td><td>0.55</td><td><strong>#2 Heavy Survivor</strong></td></tr>
-            <tr><td><strong>Qwen3.5 4B</strong></td><td class="s100">1.00</td><td class="s100">1.00</td><td>0.80</td><td>0.78</td><td>0.86 (6/7)</td><td class="s100">1.00 (4/4)</td><td class="s100">0.67 (#1)</td><td><strong>#3 Fast 4B Assistant</strong></td></tr>
-            <tr><td>Dory 4B</td><td>0.92</td><td>0.89</td><td class="s100">1.00</td><td class="s100">1.00</td><td class="sfail">0.29 (0 chars)</td><td class="sfail">0.00 (0/4)</td><td>0.44</td><td>Collapsed on UI/Visuals</td></tr>
-            <tr><td>Spark 4B</td><td class="s100">1.00</td><td class="s100">1.00</td><td class="s100">1.00</td><td>0.89</td><td class="sfail">0.29 (0 chars)</td><td class="sfail">0.00 (0/4)</td><td>0.44</td><td>Collapsed on UI/Visuals</td></tr>
-            <tr><td>LFM3 1.7B</td><td>0.92</td><td>0.44</td><td>0.60</td><td>0.89</td><td>—</td><td>—</td><td>0.33</td><td>No-RAG utility only</td></tr>
-            <tr><td>Bonsai 2.5 27B</td><td>0.92</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>Retired (11.0 tok/s)</td></tr>
-            <tr><td>Flint</td><td>0.83</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0.44</td><td>Retired</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Why "100% Benchmark" Models Still Failed &amp; Key Lessons</h2>
-      <ul>
-        <li><strong>Spark 4B &amp; Dory 4B</strong> scored 1.00 on structured knowledge/docs, but burned 8,192 tokens inside <code>&lt;think&gt;</code> loops on self-contained UI and YouTube visual demos, emitting 0 characters.</li>
-        <li><strong>Static checks lie:</strong> Early 4B canvas demos passed tag checks while hiding <code>SyntaxError</code> and <code>IndexSizeError</code> bugs; <code>node --check</code> + live browser verification caught them.</li>
-        <li><strong>Offline <code>file://</code> HTML</strong> must use inline <code>&lt;style&gt;</code> CSS (external CDNs like <code>cdn.tailwindcss.com</code> failed locally).</li>
-        <li><strong>2-Round Vision:</strong> Splitting into Round 1 (Visual Spec) + Round 2 (HTML) let <strong>Qwen4-35B-A3B Vision</strong> hit <strong>1.00 (7/7)</strong> and <strong>Ornith 35B Vision</strong> hit <strong>0.71 (5/7)</strong>.</li>
-      </ul>
-    </div>
-
-    <div class="card">
-      <h2>#1 — Qwen4-35B-A3B (True Production #1, 41–49 tok/s)</h2>
-      <p>The only model to hit 1.00 across Codebase RAG v2, Official Docs, 5-Domain Knowledge, Real-Work Production, Self-Contained UI, Vision UI, and YouTube Demos.</p>
-      <div class="links">
-        <a href="demos_qwen4_35b/pelican_bicycle.svg">Pelican SVG</a>
-        <a href="demos_qwen4_35b/bouncing_ball_hexagon.html">Bouncing Ball</a>
-        <a href="demos_qwen4_35b/solar_system.html">Solar System</a>
-        <a href="demos_qwen4_35b/snow_globe.html">Snow Globe</a>
-        <a class="alt" href="ui_qwen4_35b.html">Text Dashboard UI</a>
-        <a class="alt" href="ui_qwen4_35b_vision.html">Vision Dashboard UI</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>#2 — Ornith 35B (Reliable Heavy Backup, 35–44 tok/s)</h2>
-      <p>1.00 on Official Docs, Real-Work Production, Self-Contained UI, and YouTube Demos (needed 2 rounds on Pelican &amp; Snow Globe).</p>
-      <div class="links">
-        <a href="demos_ornith35b/pelican_bicycle.svg">Pelican SVG</a>
-        <a href="demos_ornith35b/bouncing_ball_hexagon.html">Bouncing Ball</a>
-        <a href="demos_ornith35b/solar_system.html">Solar System</a>
-        <a href="demos_ornith35b/snow_globe.html">Snow Globe</a>
-        <a class="alt" href="ui_ornith35b.html">Text Dashboard UI</a>
-        <a class="alt" href="ui_ornith35b_vision.html">Vision Dashboard UI</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>#3 — Qwen3.5 4B (Fast Daily Assistant, 83–109 tok/s)</h2>
-      <p>Fastest 4B survivor (1.00 on RAG v2, Docs, and node-checked YouTube Demos), but 0.78–0.80 on Real-Work/5-Domain shows it is a fast daily assistant rather than a 35B replacement.</p>
-      <div class="links">
-        <a href="demos_qwen3.5_4b/pelican_bicycle.svg">Pelican SVG</a>
-        <a href="demos_qwen3.5_4b/bouncing_ball_hexagon.html">Bouncing Ball</a>
-        <a href="demos_qwen3.5_4b/solar_system.html">Solar System</a>
-        <a href="demos_qwen3.5_4b/snow_globe.html">Snow Globe</a>
-        <a class="alt" href="ui_qwen3.5_4b.html">Text Dashboard UI</a>
-      </div>
-    </div>
+    <input id="search" class="search" type="text" placeholder="Filter models..." />
   </div>
+
+  <div class="layout">
+    <div>
+      <div class="kpis">
+        <div class="card" style="margin:0;">
+          <div class="kpi-title">#1 Production Survivor</div>
+          <div class="kpi-val">Qwen4-35B-A3B</div>
+          <div class="kpi-sub">1.00 across all 6 tech suites • 41-49 tok/s</div>
+        </div>
+        <div class="card" style="margin:0;">
+          <div class="kpi-title">#2 Heavy Backup</div>
+          <div class="kpi-val">Ornith 35B</div>
+          <div class="kpi-sub">1.00 Docs / Real-Work / UI / Demos</div>
+        </div>
+        <div class="card" style="margin:0;">
+          <div class="kpi-title">#3 Fast Daily Assistant</div>
+          <div class="kpi-val">Qwen3.5 4B</div>
+          <div class="kpi-sub">83-109 tok/s • 1.00 RAG v2 &amp; Demos</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Full 8-Model Benchmark Matrix</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Model</th><th>RAG v2</th><th>Docs</th><th>5-Dom</th><th>Real</th><th>UI</th><th>Demos</th><th>Cre</th><th>Verdict</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Interactive Demos &amp; Dashboards (Click to Preview Live →)</h2>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:4px;"><strong>#1 Qwen4-35B-A3B</strong></div>
+        <div class="btn-row">
+          <button class="demo active" onclick="loadDemo('demos_qwen4_35b/snow_globe.html','Qwen4 — Snow Globe',this)">Snow Globe</button>
+          <button class="demo" onclick="loadDemo('demos_qwen4_35b/pelican_bicycle.svg','Qwen4 — Pelican SVG',this)">Pelican SVG</button>
+          <button class="demo" onclick="loadDemo('demos_qwen4_35b/bouncing_ball_hexagon.html','Qwen4 — Bouncing Ball',this)">Bouncing Ball</button>
+          <button class="demo" onclick="loadDemo('demos_qwen4_35b/solar_system.html','Qwen4 — Solar System',this)">Solar System</button>
+          <button class="demo ui" onclick="loadDemo('ui_qwen4_35b.html','Qwen4 — Text UI',this)">Text UI</button>
+          <button class="demo ui" onclick="loadDemo('ui_qwen4_35b_vision.html','Qwen4 — Vision UI',this)">Vision UI</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin:10px 0 4px;"><strong>#2 Ornith 35B</strong></div>
+        <div class="btn-row">
+          <button class="demo" onclick="loadDemo('demos_ornith35b/snow_globe.html','Ornith — Snow Globe',this)">Snow Globe</button>
+          <button class="demo" onclick="loadDemo('demos_ornith35b/pelican_bicycle.svg','Ornith — Pelican SVG',this)">Pelican SVG</button>
+          <button class="demo" onclick="loadDemo('demos_ornith35b/bouncing_ball_hexagon.html','Ornith — Bouncing Ball',this)">Bouncing Ball</button>
+          <button class="demo" onclick="loadDemo('demos_ornith35b/solar_system.html','Ornith — Solar System',this)">Solar System</button>
+          <button class="demo ui" onclick="loadDemo('ui_ornith35b.html','Ornith — Text UI',this)">Text UI</button>
+          <button class="demo ui" onclick="loadDemo('ui_ornith35b_vision.html','Ornith — Vision UI',this)">Vision UI</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin:10px 0 4px;"><strong>#3 Qwen3.5 4B</strong></div>
+        <div class="btn-row">
+          <button class="demo" onclick="loadDemo('demos_qwen3.5_4b/snow_globe.html','Qwen3.5 4B — Snow Globe',this)">Snow Globe</button>
+          <button class="demo" onclick="loadDemo('demos_qwen3.5_4b/pelican_bicycle.svg','Qwen3.5 4B — Pelican SVG',this)">Pelican SVG</button>
+          <button class="demo" onclick="loadDemo('demos_qwen3.5_4b/bouncing_ball_hexagon.html','Qwen3.5 4B — Bouncing Ball',this)">Bouncing Ball</button>
+          <button class="demo" onclick="loadDemo('demos_qwen3.5_4b/solar_system.html','Qwen3.5 4B — Solar System',this)">Solar System</button>
+          <button class="demo ui" onclick="loadDemo('ui_qwen3.5_4b.html','Qwen3.5 4B — Text UI',this)">Text UI</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Why "100% Benchmark" Models Failed &amp; Key Lessons</h2>
+        <ul>
+          <li><strong>Spark 4B &amp; Dory 4B</strong> hit 1.00 on structured knowledge, but burned 8,192 tokens in <code>&lt;think&gt;</code> loops on UI &amp; YouTube demos (0 chars).</li>
+          <li><strong>Static checks lie:</strong> <code>node --check</code> + live browser execution caught <code>SyntaxError</code> and <code>IndexSizeError</code> bugs.</li>
+          <li><strong>2-Round Vision:</strong> Spec extraction + HTML generation let <strong>Qwen4-35B-A3B Vision</strong> hit <strong>1.00 (7/7)</strong> on 8 GB VRAM.</li>
+        </ul>
+      </div>
+    </div>
+
+    <aside class="preview">
+      <div class="preview-head">
+        <span id="pTitle">Live Preview: Qwen4 — Snow Globe</span>
+        <a id="pLink" href="demos_qwen4_35b/snow_globe.html" target="_blank">Open Fullscreen ↗</a>
+      </div>
+      <iframe id="frame" src="demos_qwen4_35b/snow_globe.html"></iframe>
+    </aside>
+  </div>
+
+  <script>
+    const MODELS = [
+      { n:"Qwen4-35B-A3B", r:"1.00", d:"1.00", k:"1.00", w:"1.00", u:"1.00", y:"1.00", c:"0.67", v:"#1 Overall Survivor" },
+      { n:"Ornith 35B",    r:"0.92", d:"1.00", k:"0.93", w:"1.00", u:"1.00", y:"1.00", c:"0.55", v:"#2 Heavy Survivor" },
+      { n:"Qwen3.5 4B",    r:"1.00", d:"1.00", k:"0.80", w:"0.78", u:"0.86", y:"1.00", c:"0.67", v:"#3 Fast 4B Assistant" },
+      { n:"Dory 4B",       r:"0.92", d:"0.89", k:"1.00", w:"1.00", u:"0.29", y:"0.00", c:"0.44", v:"Collapsed on UI/Demos" },
+      { n:"Spark 4B",      r:"1.00", d:"1.00", k:"1.00", w:"0.89", u:"0.29", y:"0.00", c:"0.44", v:"Collapsed on UI/Demos" },
+      { n:"LFM3 1.7B",     r:"0.92", d:"0.44", k:"0.60", w:"0.89", u:"—",    y:"—",    c:"0.33", v:"No-RAG utility only" },
+      { n:"Bonsai 2.5 27B",r:"0.92", d:"—",    k:"—",    w:"—",    u:"—",    y:"—",    c:"—",    v:"Retired (11.0 tok/s)" },
+      { n:"Flint",         r:"0.83", d:"—",    k:"—",    w:"—",    u:"—",    y:"—",    c:"0.44", v:"Retired" }
+    ];
+    const cls = v => v === "1.00" ? "s100" : (v === "0.00" || v === "0.29" ? "sfail" : "");
+    function render(q="") {
+      document.getElementById("rows").innerHTML = MODELS.filter(m => m.n.toLowerCase().includes(q.toLowerCase())).map(m =>
+        `<tr><td><strong>${m.n}</strong></td><td class="${cls(m.r)}">${m.r}</td><td class="${cls(m.d)}">${m.d}</td><td class="${cls(m.k)}">${m.k}</td><td class="${cls(m.w)}">${m.w}</td><td class="${cls(m.u)}">${m.u}</td><td class="${cls(m.y)}">${m.y}</td><td>${m.c}</td><td>${m.v}</td></tr>`
+      ).join("");
+    }
+    function loadDemo(url, title, btn) {
+      document.getElementById("frame").src = url;
+      document.getElementById("pTitle").textContent = "Live Preview: " + title;
+      document.getElementById("pLink").href = url;
+      document.querySelectorAll("button.demo").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+    document.getElementById("search").addEventListener("input", e => render(e.target.value));
+    render();
+  </script>
 </body>
 </html>
