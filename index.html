@@ -44,7 +44,6 @@
       <h1>8 GB VRAM Reality Check: Qwen4-35B-A3B vs. The Local Field</h1>
       <div class="sub">LAN Qdrant + bge-m3 + Desktop BM25 (192.168.1.9) • llama-b12973-bin-win-cuda-12.4-x64</div>
     </div>
-    <input id="search" class="search" type="text" placeholder="Filter models..." />
   </div>
 
   <div class="layout">
@@ -150,7 +149,6 @@
       document.querySelectorAll("button.demo").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
     }
-    document.getElementById("search").addEventListener("input", e => render(e.target.value));
     render();
   </script>
 </body>
