@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local AI &amp; RAG Admin Dashboard</title>
+<style>
+:root{
+  --navy-950:#050814;--navy-900:#0a0f1e;--navy-800:#0f172a;--navy-700:#1a2338;
+  --cyan:#22d3ee;--magenta:#ec4899;--emerald:#10b981;--amber:#f59e0b;--rose:#f43f5e;
+  --text:#e2e8f0;--muted:#94a3b8;--line:rgba(148,163,184,.12);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(1200px 600px at 80% -10%,#131c3a 0,var(--navy-950) 55%),var(--navy-950);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+.glass{background:rgba(15,23,42,.72);backdrop-blur-md;border:1px solid var(--line);border-radius:16px}
+.hover-lift{transition:all .2s ease}.hover-lift:hover{border-color:rgba(34,211,238,.35);transform:translateY(-2px)}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+.sidebar{padding:22px 16px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px;font-weight:700;letter-spacing:.3px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--magenta));box-shadow:0 0 12px var(--cyan)}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav a{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:500;transition:all .2s ease}
+.nav a:hover{color:var(--text);background:rgba(148,163,184,.06)}
+.nav a.active{color:var(--cyan);background:rgba(34,211,238,.1);box-shadow:inset 0 0 0 1px rgba(34,211,238,.3)}
+.nav svg{flex-shrink:0}
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 10px;border-radius:14px;background:rgba(3,7,18,.55)}
+.gauge-label{font-size:11px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase}
+.main{padding:24px 28px 40px;display:flex;flex-direction:column;gap:22px}
+.topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px}
+.topbar h1{font-size:20px;font-weight:700}
+.topbar p{color:var(--muted);font-size:13px;margin-top:2px}
+.search{display:flex;align-items:center;gap:8px;background:rgba(148,163,184,.07);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--muted);min-width:210px}
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.kpi{padding:18px;display:flex;flex-direction:column;gap:12px}
+.kpi-head{display:flex;justify-content:space-between;align-items:center}
+.kpi-title{color:var(--muted);font-size:12px;font-weight:500;display:flex;align-items:center;gap:7px}
+.kpi-icon{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(34,211,238,.12)}
+.kpi-value{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+.badge-up{color:var(--emerald);background:rgba(16,185,129,.14)}
+.badge-down{color:var(--rose);background:rgba(244,63,94,.14)}
+.kpi-sub{font-size:12px;color:var(--muted)}
+.content-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:18px}
+.sec-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.sec-head h2{font-size:15px;font-weight:600}
+.seg{display:flex;background:rgba(148,163,184,.07);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:none;background:transparent;color:var(--muted);padding:5px 11px;border-radius:7px;font-size:12px;cursor:pointer;font-weight:500}
+.seg button.on{background:rgba(34,211,238,.16);color:var(--cyan)}
+.chart{display:flex;align-items:flex-end;gap:14px;height:180px;padding-top:10px}
+.bar{flex:1;border-radius:8px 8px 4px 4px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:6px;position:relative}
+.bar .val{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar .lbl{font-size:10px;color:var(--muted);position:absolute;bottom:-20px}
+.track{height:10px;border-radius:999px;background:rgba(148,163,184,.12);overflow:hidden;margin-top:5px}
+.fill{height:100%;border-radius:999px}
+.pipes{display:flex;flex-direction:column;gap:12px}
+.pipe{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:10px;background:rgba(3,7,18,.4)}
+.pipe-info{display:flex;align-items:center;gap:9px;font-size:13px}
+.dot-live{width:8px;height:8px;border-radius:50%;background:var(--emerald);box-shadow:0 0 8px var(--emerald)}
+.switch{position:relative;width:40px;height:22px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:rgba(148,163,184,.2);border-radius:999px;transition:.2s;cursor:pointer}
+.slider:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:#cbd5e1;transition:.2s}
+switch input:checked + .slider{background:linear-gradient(90deg,var(--cyan),var(--magenta))}
+input:checked + .slider:before{transform:translateX(18px);background:#fff}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;color:var(--muted);font-weight:500;padding:11px 12px;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+tbody td{padding:12px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:hover{background:rgba(148,163,184,.04)}
+.model-name{display:flex;align-items:center;gap:9px;font-weight:600}
+.tag{font-size:10px;padding:2px 7px;border-radius:6px;background:rgba(34,211,238,.12);color:var(--cyan)}
+.status{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500}
+.pill-ok{color:var(--emerald)}.pill-warn{color:var(--amber)}
+.num{font-variant-numeric:tabular-nums}
+.footer-note{text-align:center;color:var(--muted);font-size:12px;padding-top:8px}
+@media(max-width:980px){.app{grid-template-columns:1fr}.sidebar{position:relative;height:auto}.kpi-grid{grid-template-columns:1fr}.content-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar glass" style="border-radius:0;border-right:1px solid var(--line)">
+    <div class="brand"><span class="dot"></span>NeuralRAG</div>
+    <nav class="nav">
+      <a href="#" class="active"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Dashboard</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Pipelines</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Schedules</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5l-1 2V4z"/><path d="M8 8h6"/></svg>Vectors</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2 1a7 7 0 0 0-2-1.1L14 3h-4l-.9 2.3a7 7 0 0 0-2 1.1l-2-1-2 3.4 2 1.6A7 7 0 0 0 5 12z"/></svg>Models</a>
+      <a href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Audit Log</a>
+    </nav>
+
+    <div class="gauge-wrap">
+      <svg width="120" height="120" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="10"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="url(#ggrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="71" transform="rotate(-90 60 60)"/>
+        <defs><linearGradient id="ggrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs>
+        <text x="60" y="58" text-anchor="middle" fill="#e2e8f0" font-size="26" font-weight="700" font-family="system-ui">78%</text>
+        <text x="60" y="76" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">GPU Load</text>
+      </svg>
+      <div class="gauge-label">System Health</div>
+    </div>
+
+    <div style="margin-top:auto;display:flex;align-items:center;gap:9px;padding:10px;border-radius:10px;background:rgba(3,7,18,.45)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+      <div><div style="font-weight:600;font-size:13px">admin@local</div><div style="font-size:11px;color:#94a3b8">Superuser</div></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1>RAG Admin Dashboard</h1>
+        <p>Local inference cluster · 3 nodes online · last sync 12s ago</p>
+      </div>
+      <div class="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>Search…</span>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="glass kpi hover-lift">
+        <div class="kpi-head">
+          <div class="kpi-title"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/></svg>Token Throughput</div>
+          <div class="kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg></div>
+        </div>
+        <div class="kpi-value">14,280<span style="font-size:14px;color:#94a3b8;font-weight:400"> tok/s</span></div>
+        <span class="badge badge-up"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 4 4 8-8"/></svg>+12.4%</span>
+        <div class="kpi-sub">vs. 12,700 avg last hour</div>
+      </div>
+
+      <div class="glass kpi hover-lift">
+        <div class="kpi-head">
+          <div class="kpi-title"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Avg Latency</div>
+          <div class="kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ec4899" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18M6 12V7a6 6 0 0 1 12 0v5"/></svg></div>
+        </div>
+        <div class="kpi-value">86<span style="font-size:14px;color:#94a3b8;font-weight:400"> ms</span></div>
+        <span class="badge badge-down"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 9-7 7-4-4"/></svg>-3.1%</span>
+        <div class="kpi-sub">p95 response · target &lt;100ms</div>
+      </div>
+
+      <div class="glass kpi hover-lift">
+        <div class="kpi-head">
+          <div class="kpi-title"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H5l-1 2V4z"/></svg>Retrieval Hits</div>
+          <div class="kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"/><path d="M21 12v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7"/></svg></div>
+        </div>
+        <div class="kpi-value">94.7<span style="font-size:14px;color:#94a3b8;font-weight:400">%</span></div>
+        <span class="badge badge-up"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 4 4 8-8"/></svg>+2.8%</span>
+        <div class="kpi-sub">top-3 recall over 41k docs</div>
+      </div>
+    </section>
+
+    <!-- Chart + Pipes -->
+    <section class="content-grid">
+      <div class="glass hover-lift" style="padding:20px">
+        <div class="sec-head">
+          <h2>Inference Load — Last 7 Days</h2>
+          <div class="seg"><button>1D</button><button class="on">7D</button><button>30D</button></div>
+        </div>
+        <div class="chart">
+          <div class="bar" style="height:45%"><span class="val">4.1k</span><span class="lbl">Mon</span><span class="fill" style="width:100%;background:linear-gradient(180deg,#22d3ee,#ec4899)"></span></div>
+          <div class="bar" style="height:62%"><span class="val">5.8k</span><span class="lbl">Tue</span><span class="fill" style="width:100%;background:linear-gradient(180deg,#22d3ee,#ec4899)"></span></div>
+          <div class="bar" style="height:38%"><span class="val">3.5k</span><span class="lbl">Wed</span><span class="fill" style="width:100%;background:linear-gradient(180deg,#22d3ee,#ec4899)"></span></div>
+          <div class="bar" style="height:78%"><span class="val">7.2k</span><span class="lbl">Thu</span><span class="fill" style="width:100%;background:linear-gradient(180deg,#22d3ee,#ec4899)"></span></div>
+          <div class="bar" style="height:90%"><span class="val">8.9k</span><span class="lbl">Fri</span><span class="fill" style="width:100%;background:linear-gradient(180deg,#22d3ee,#ec4899)"></span></div>
+          <div class="bar" style="height:70%"><span class="val">6.4k</span><span class="lbl">Sat</span><span class="fill" style="width:100%;background:linear-gradient(180deg,#22d3ee,#ec4899)"></span></div>
+          <div class="bar" style="height:55%"><span class="val">5.1k</span><span class="lbl">Sun</span><span class="fill" style="width:100%;background:linear-gradient(180deg,#22d3ee,#ec4899)"></span></div>
+        </div>
+      </div>
+
+      <div class="glass hover-lift" style="padding:20px">
+        <div class="sec-head">
+          <h2>Pipeline Toggles</h2>
+          <div class="seg"><button class="on">Live</button><button>All</button></div>
+        </div>
+        <div class="pipes">
+          <div class="pipe"><div class="pipe-info"><span class="dot-live"></span>Chunk &amp; Embed</div><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+          <div class="pipe"><div class="pipe-info"><span class="dot-live"></span>Vector Index (HNSW)</div><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+          <div class="pipe"><div class="pipe-info"><span class="dot-live"></span>Rerank Cross-Encoder</div><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+          <div class="pipe"><div class="pipe-info"><span class="dot-live" style="background:#f59e0b;box-shadow:0 0 8px #f59e0b"></span>LLM Synthesis (Qwen)</div><label class="switch"><input type="checkbox"><span class="slider"></span></label></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Model Performance Table -->
+    <section class="glass hover-lift" style="padding:20px">
+      <div class="sec-head">
+        <h2>Model Performance</h2>
+        <div class="seg"><button class="on">Active</button><button>All</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Model</th><th>Type</th><th>Latency (ms)</th><th>Throughput</th><th>Accuracy</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="model-name"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/></svg>Qwen4-35B-A3B</span></td>
+              <td><span class="tag">MoE</span></td>
+              <td class="num">86</td>
+              <td class="num">14.3k tok/s</td>
+              <td class="num">94.7%</td>
+              <td><span class="status pill-ok"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"/></svg>Healthy</span></td>
+            </tr>
+            <tr>
+              <td><span class="model-name"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ec4899" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></svg>Mistral-Large-v2</span></td>
+              <td><span class="tag">Dense</span></td>
+              <td class="num">112</td>
+              <td class="num">9.8k tok/s</td>
+              <td class="num">91.2%</td>
+              <td><span class="status pill-warn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/></svg>Warmup</span></td>
+            </tr>
+            <tr>
+              <td><span class="model-name"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>Gemma-2B</span></td>
+              <td><span class="tag">Dense</span></td>
+              <td class="num">41</td>
+              <td class="num">28.1k tok/s</td>
+              <td class="num">78.5%</td>
+              <td><span class="status pill-ok"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"/></svg>Healthy</span></td>
+            </tr>
+            <tr>
+              <td><span class="model-name"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2 2"/></svg>Rerank-Multilingual</span></td>
+              <td><span class="tag">Cross-Enc</span></td>
+              <td class="num">18</td>
+              <td class="num">6.2k tok/s</td>
+              <td class="num">96.9%</td>
+              <td><span class="status pill-ok"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"/></svg>Healthy</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="footer-note">NeuralRAG Local Admin · self-hosted · © 2026</p>
+  </main>
+</div>
+</body>
+</html>
