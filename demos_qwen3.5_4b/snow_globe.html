@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Snow Globe</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #050a14; /* Deep dark blue/black */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: sans-serif;
+        }
+
+        canvas {
+            border-radius: 50%; /* Optional, makes it look like a ball */
+            box-shadow: 
+                inset -2px -4px 8px rgba(0,0,0,0.6),
+                0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .instruction {
+            position: absolute;
+            bottom: 20px;
+            color: #8fa4b8;
+            font-size: 14px;
+            opacity: 0.7;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="snowGlobe"></canvas>
+<div class="instruction">Click & Drag to swirl the snow!</div>
+
+<script>
+/** 
+ * Interactive Snow Globe Logic
+ */
+const canvas = document.getElementById('snowGlobe');
+const ctx = canvas.getContext('2d');
+
+let width, height;
+let centerX, centerY;
+
+// Configuration
+const config = {
+    particleCount: 180, // Increased for density
+    baseColor: '#e6cfa3', // Wood color
+    cabinRoofColor: '#5a4b72', // Dark purple/blue roof
+    treeGreen: '#2d4f29'
+};
+
+// State
+let particles = [];
+let isDragging = false;
+let mouseX = 0;
+let mouseY = 0;
+let dragStartTime = 0;
+let shakeIntensity = 1.0; // Multiplier for movement speed when dragging
+
+function resize() {
+    width = window.innerWidth * 0.85; // Leave some margin
+    height = window.innerHeight * 0.75;
+    
+    canvas.width = width;
+    canvas.height = height;
+    
+    centerX = width / 2;
+    centerY = height / 2 + (height - width) / 3; // Center slightly lower
+    
+    initParticles();
+}
+
+// --- Particle System ---
+
+class Snowflake {
+    constructor() {
+        this.reset(true);
+    }
+
+    reset(initial = false) {
+        // Start mostly inside the globe area, but scattered randomly for depth
+        const r = Math.random() * 10; 
+        this.x = centerX + (Math.random() - 0.5) * width * 0.8;
+        this.y = centerY + (Math.random() - 0.5) * height * 0.6;
+        
+        // Velocity: usually slow falling, but can be fast if shaken
+        const speedMod = initial ? Math.random() : shakeIntensity; 
+        this.vx = (Math.random() - 0.5) * 1 + (Math.random() < 0.2 ? 3 : 0); // Occasional wind gusts
+        this.vy = -(Math.random() * 4 + 1) * speedMod; 
+        
+        this.size = Math.random() * 3 + 1;
+        this.opacity = Math.random();
+    }
+
+    update() {
+        if (isDragging && dragStartTime > Date.now()) {
+            // Add extra velocity when dragging to simulate shaking/swirling
+            const forceX = (mouseX - centerX) / width * 0.5;
+            const forceY = (mouseY - centerY) / height * 0.5;
+            
+            this.vx += Math.sin(Date.now() / 20 + this.x) * 1.5; // Swirl effect
+        }
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Friction/Gravity simulation (snow slows down eventually, but here we keep it moving or reset)
+        if (this.size > 0 && Math.random() < 0.1) { 
+            this.reset();
+        } else {
+             // Keep them alive for a while to create trails unless they fall off screen too far?
+             // Actually, let's just recycle them constantly so it feels infinite and swirling.
+        }
+
+        return false; // Don't reset immediately in loop logic below
+    }
+}
+
+function initParticles() {
+    particles = [];
+    for (let i = 0; i < config.particleCount; i++) {
+        particles.push(new Snowflake());
+    }
+}
+
+// --- Drawing Functions ---
+
+function drawBackground() {
+    // Sky Gradient
+    const gradSky = ctx.createRadialGradient(centerX, centerY - height/3, width * 0.1, centerX + (width*0.5), centerY, Math.max(width,height));
+    gradSky.addColorStop(0, '#2b4c8e'); 
+    gradSky.addColorStop(1, '#0a0f1d'); 
+    
+    ctx.fillStyle = gradSky;
+    ctx.fillRect(0, 0, width, height);
+
+    // Stars (simple dots)
+    ctx.fillStyle = 'white';
+    for(let i=0; i<50; i++) {
+        let sx = Math.random() * width;
+        let sy = Math.random() * centerY - 200; // Only in sky area
+        if(Math.random()>0.8) continue; 
+        ctx.globalAlpha = Math.random();
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1 + Math.sin(Date.now()/500 + i)*0.5, 0, Math.PI*2);
+        ctx.fill();
+    }
+}
+
+function drawDome() {
+    const r = width * 0.4; // Radius of the glass sphere
+    
+    // Glass Gradient (Inner highlight)
+    let gradGlass = ctx.createRadialGradient(centerX - r/3, centerY + height*0.25, r/10, centerX, centerY + height*0.25, r);
+    
+    // Top is brighter white/blueish to simulate light source from top-left
+    gradGlass.addColorStop(0, 'rgba(240, 248, 255, 0.9)'); 
+    gradGlass.addColorStop(1, 'rgba(230, 236, 247, 0.1)');
+
+    ctx.fillStyle = gradGlass;
+    
+    // Draw the sphere shape (ellipse for perspective/curvature on canvas usually looks like a circle with shadow)
+    ctx.beginPath();
+    ctx.arc(centerX - r*0.5, centerY + height*0.25, r * 1.8, 0, Math.PI * 2); // Outer boundary
+    
+    // To simulate the "glass ball" look inside:
+    // We draw a large circle for the background of the globe (the sky behind it)
+    ctx.fillStyle = '#ffffff'; 
+    ctx.globalAlpha = 0.1; // Very faint white to separate from dark bg
+    ctx.fill();
+
+    // Draw the actual glass sphere overlay using additive blending for "glow"
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY + height*0.25, r * 1.8, 0, Math.PI * 2);
+    
+    // Specular highlight (the shiny white spot)
+    let gradSpec = ctx.createRadialGradient(
+        centerX - r/3, centerY + height*0.4, r/6, 
+        centerX, centerY + height*0.5, r
+    );
+    gradSpec.addColorStop(0, 'rgba(255, 255, 255, 1)'); // Center white spot
+    gradSpec.addColorStop(1, 'rgba(240, 248, 255, 0.3)'); // Outer glow
+    
+    ctx.fillStyle = gradSpec;
+    
+    // Composite operation: Lighter makes overlapping snow look brighter (glowing effect inside glass)
+    ctx.globalCompositeOperation = 'lighter'; 
+    ctx.fill();
+    ctx.restore();
+
+    // Rim light / Shadow to define the sphere shape against background
+    let rimGrad = ctx.createRadialGradient(centerX, centerY + height*0.25, r * 1.8 - 3, centerX, centerY + height*0.25, r * 1.9);
+    rimGrad.addColorStop(0, 'rgba(0,0,0,0)'); // Transparent center (where snow is)
+    rimGrad.addColorStop(1, 'rgba(0,0,0,0.6)'); // Dark edges
+    
+    ctx.fillStyle = rimGrad;
+    ctx.beginPath();
+    ctx.arc(centerX - r*0.5, centerY + height*0.25, r * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function drawCabin() {
+    const cx = centerX; // Center of the globe roughly
+    
+    // Cabin Body (Square)
+    ctx.fillStyle = config.baseColor;
+    
+    // Wood grain effect simulation via lines
+    for(let i=0; i<15; i++) {
+        let x = Math.random() * width; 
+        if(x > cx - 80 && x < cx + 80) {
+            ctx.strokeStyle = `rgba(230, 207, 163, ${Math.random()*0.4})`; // Lighter wood lines
+            ctx.lineWidth = Math.random() * 2;
+            ctx.beginPath();
+            ctx.moveTo(cx - 50 + i*8, centerY); 
+            ctx.lineTo(cx - 50 + i*8, centerY + height/3);
+            ctx.stroke();
+        }
+    }
+
+    // Main Box
+    const boxW = width * 0.12;
+    const boxH = (height / 4) * 1.2;
+    
+    ctx.beginPath();
+    ctx.rect(cx - boxW/2, centerY + height*0.35, boxW, boxH); // Bottom of cabin
+    
+    // Roof Triangle
+    ctx.fillStyle = config.cabinRoofColor; 
+    ctx.beginPath();
+    ctx.moveTo(cx - boxW/2, centerY + height*0.48); // Left bottom corner (roof start)
+    ctx.lineTo(cx, centerY + height*0.35 - 15);     // Peak of roof
+    ctx.lineTo(cx + boxW/2, centerY + height*0.48); // Right bottom corner
+    
+    ctx.fill();
+
+    // Door
+    const doorX = cx; 
+    const doorY = (centerY + height * 0.35) - 15;
+    
+    ctx.fillStyle = '#3e2723'; // Dark wood
+    ctx.fillRect(doorX - boxW/4, doorY, boxW/2, 18);
+
+    // Door Knob
+    ctx.beginPath();
+    ctx.arc(cx + (boxW/4), centerY + height*0.56, 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffccaa'; 
+    ctx.fill();
+}
+
+function drawTree() {
+    const cx = centerX; // Center of globe
+    
+    // Trunk
+    ctx.fillStyle = config.baseColor;
+    ctx.beginPath();
+    ctx.moveTo(cx - width*0.15, centerY + height/3);
+    ctx.lineTo(cx, (centerY + height/4) * 2); 
+    ctx.lineTo(cx + width*0.15, centerY + height/3);
+    ctx.fill();
+
+    // Leaves (Pine shape) - Drawn as triangles or circles for performance and style
+    const levels = [width*0.6, width*0.8]; 
+    
+    for(let i=levels.length-1; i>=0; i--) {
+        let w = levels[i];
+        ctx.fillStyle = config.treeGreen + (i===2 ? '4' : ''); // Darker top
+        
+        ctx.beginPath();
+        ctx.moveTo(cx - w/3, centerY + height*0.5); 
+        ctx.lineTo(cx, centerY + height*(1-i)/levels.length * 0.6); // Peak moves up slightly per level? No, keep peak fixed for simplicity or move down
+        ctx.lineTo(cx + w/3, centerY + height*0.5); 
+        
+        ctx.fill();
+
+        // Add some "feathers" to the tree edges (procedural noise)
+        if(i > 1 && Math.random() < 0.2) {
+             ctx.beginPath();
+             let offset = (Math.random()-0.5)*width*0.3; 
+             ctx.moveTo(cx - w/4 + offset, centerY + height*(i+1)/levels.length); // Side feather top left
+             ctx.lineTo(cx - w/6 + offset, centerY + height*i/levels.length * 2);
+             ctx.stroke();
+        }
+    }
+}
+
+function drawBase() {
+    const cx = centerX; 
+    const cy = (centerY + height*0.35) - width*0.18; // Top of base
+    
+    // Base Shape
+    let gradWood = ctx.createLinearGradient(cx, cy, cx, cy+height/4);
+    gradWood.addColorStop(0, '#dcbfa6'); 
+    gradWood.addColorStop(1, '#a37b5c'); 
+
+    ctx.fillStyle = gradWood;
+    
+    // Draw a rounded rectangle for the base
+    const bW = width * 0.9;
+    const hB = height / 4;
+
+    ctx.beginPath();
+    ctx.roundRect(cx - bW/2, cy, bW, hB, [15, 15, 30, 30]); // Rounded corners
+    
+    // Wood grain lines on base
+    for(let i=0; i<8; i++) {
+        let x = cx + (Math.random()-0.5)*bW * 2; 
+        ctx.strokeStyle = `rgba(163, 123, 92, ${Math.random()*0.4})`; // Darker lines
+        ctx.lineWidth = Math.random() * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - bW/2 + i*5, cy); 
+        ctx.lineTo(cx - bW/2 + i*5, cy+hB-10);
+        ctx.stroke();
+    }
+
+    // Legs (simple cylinders)
+    const legX = cx;
+    
+    for(let l=0; l<4; l++) {
+        let lx = cx + ((l%2)*bW/3 - bW/6); 
+        let ly = cy+hB-15;
+        
+        ctx.fillStyle = '#8c7050'; // Darker wood for legs
+        
+        ctx.beginPath();
+        ctx.arc(lx, ly, 4, 0, Math.PI*2);
+        ctx.fill();
+
+        // Leg shadow on base
+        let lxS = cx + ((l%2)*bW/3 - bW/6) * 1.5; 
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.beginPath();
+        ctx.arc(lxS, ly+8, 4, 0, Math.PI*2);
+        ctx.fill();
+    }
+
+    // Bottom shadow on floor (canvas background is dark blue/black so this blends well)
+    let gradShadow = ctx.createRadialGradient(cx - bW/6, cy + hB-5, 10, cx, cy+hB+30, 40);
+    gradShadow.addColorStop(0, 'rgba(255,255,255,0.8)'); 
+    gradShadow.addColorStop(1, 'rgba(255,255,255,0)'); 
+    
+    ctx.fillStyle = gradShadow;
+    ctx.beginPath();
+    // Ellipse shadow under base
+    ctx.ellipse(cx - bW/6 + 30, cy+hB+40, 18, 10, Math.PI / 4, 0, Math.PI * 2); 
+    ctx.fill();
+}
+
+function draw() {
+    // Clear screen (or use semi-transparent fill for trails) - We want clean clear here so we redraw background every frame.
+    ctx.clearRect(0, 0, width, height); 
+
+    drawBackground();
+    
+    // Draw Base first (lowest layer inside the glass visually? No, base is usually outside or at bottom of globe). 
+    // Let's put it below everything except snow which floats above all.
+    drawBase(); 
+    
+    // Cabin and Tree are "inside" the dome but behind the front surface of the glass for depth effect if we wanted complex refraction.
+    // For this simplified version, they sit on top of base layer visually inside the sphere area.
+    
+    ctx.globalCompositeOperation = 'source-over'; 
+    drawCabin();
+    drawTree();
+
+    // Draw Snow Particles (on top)
+    particles.forEach(p => {
+        p.update();
+        
+        if(isDragging && dragStartTime > Date.now()) {
+            // Add mouse offset to particle position for "shaking" effect when dragging fast? 
+            // Or just rely on velocity. Let's add a slight random jitter based on shake intensity.
+             const dx = (Math.random() - 0.5) * width * 0.1;
+             p.x += dx;
+        }
+
+        ctx.beginPath();
+        
+        // Randomize color slightly for depth/texture
+        let c = `rgba(243, 249, 255, ${p.opacity})`; 
+        if(p.size > 8) {
+            c = 'white'; // Big flakes are solid white
+        }
+
+        ctx.fillStyle = c;
+        
+        // Draw circle with slight glow for big particles? No, keep it crisp.
+        ctx.arc(p.x, p.y, p.size * (isDragging ? shakeIntensity : 1), 0, Math.PI*2);
+        ctx.fill();
+    });
+
+    drawDome(); // Glass dome is the topmost layer visually covering everything
+    
+    // Reset composite operation for next frame if needed (though we don't use it elsewhere)
+}
+
+// --- Input Handling ---
+
+function handleInput(x, y) {
+    mouseX = x;
+    mouseY = y;
+    
+    const now = Date.now();
+    isDragging = true;
+    dragStartTime = now;
+    
+    // Increase shake intensity on first frame of interaction
+    if(shakeIntensity < 3.0) shakeIntensity += 0.15; 
+}
+
+function handleEnd() {
+    isDragging = false;
+    mouseX = centerX + (Math.random()-0.5)*width*2; // Randomize slightly after release to prevent sticking? No, just let it settle.
+    
+    if(shakeIntensity > 1.0) shakeIntensity -= 0.1; 
+}
+
+window.addEventListener('mousedown', e => handleInput(e.clientX, e.clientY));
+window.addEventListener('mousemove', e => {
+    // Only update mouse pos for interaction logic on canvas area? No, global is fine.
+});
+window.addEventListener('mouseup', () => handleEnd());
+
+
+// Touch support
+canvas.addEventListener('touchstart', (e) => {
+    const touch = e.touches[0];
+    handleInput(touch.clientX, touch.clientY);
+}, {passive: false});
+
+canvas.addEventListener('touchmove', (e) => {
+    // Prevent scrolling while dragging snow globe
+    if(e.cancelable) e.preventDefault(); 
+    const touch = e.touches[0];
+    mouseX = touch.clientX;
+    mouseY = touch.clientY;
+    
+    handleInput(mouseX, mouseY);
+}, {passive: false});
+
+canvas.addEventListener('touchend', () => handleEnd());
+
+
+// --- Main Loop & Init ---
+
+window.addEventListener('resize', resize);
+resize(); // Initial sizing
+
+function loop() {
+    draw();
+    requestAnimationFrame(loop);
+}
+
+loop();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snow Globe</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0e1a; cursor: grab; }
+  body.dragging { cursor: grabbing; }
+  canvas { display: block; }
+  .hint {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(180, 200, 240, 0.55);
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 14px;
+    letter-spacing: 1px;
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<canvas id="globe"></canvas>
+<div class="hint">click or drag the globe to swirl the snow</div>
+<script>
+const canvas = document.getElementById('globe');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function globe() {
+  return { cx: W / 2, cy: H * 0.40, R: Math.min(W, H) * 0.27 };
+}
+
+const SNOW_COUNT = 200;
+let snow = [];
+let G = globe();
+
+function initSnow(g) {
+  snow = [];
+  for (let i = 0; i < SNOW_COUNT; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * g.R * 0.92;
+    snow.push({
+      x: g.cx + Math.cos(a) * r,
+      y: g.cy + Math.sin(a) * r * 0.8,
+      vx: 0, vy: 0,
+      size: 1 + Math.random() * 2.5,
+      opacity: 0.4 + Math.random() * 0.6
+    });
+  }
+}
+
+let swirl = 0;
+let dragging = false;
+let lastMX = 0, lastMY = 0;
+let dragVX = 0, dragVY = 0;
+
+function insideGlobe(x, y, g) {
+  const dx = x - g.cx, dy = y - g.cy;
+  return dx * dx + dy * dy <= g.R * g.R;
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  dragging = true;
+  document.body.classList.add('dragging');
+  lastMX = e.clientX; lastMY = e.clientY;
+  swirl += 6;
+});
+window.addEventListener('mouseup', () => {
+  dragging = false;
+  document.body.classList.remove('dragging');
+});
+window.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  const g = globe();
+  if (insideGlobe(e.clientX, e.clientY, g)) {
+    dragVX = e.clientX - lastMX;
+    dragVY = e.clientY - lastMY;
+    swirl += Math.hypot(dragVX, dragVY) * 0.4;
+    lastMX = e.clientX; lastMY = e.clientY;
+  }
+});
+
+canvas.addEventListener('touchstart', (e) => {
+  dragging = true;
+  const t = e.touches[0];
+  lastMX = t.clientX; lastMY = t.clientY;
+  swirl += 6;
+  e.preventDefault();
+}, { passive: false });
+window.addEventListener('touchend', () => { dragging = false; });
+window.addEventListener('touchmove', (e) => {
+  if (!dragging) return;
+  const t = e.touches[0];
+  const g = globe();
+  if (insideGlobe(t.clientX, t.clientY, g)) {
+    dragVX = t.clientX - lastMX;
+    dragVY = t.clientY - lastMY;
+    swirl += Math.hypot(dragVX, dragVY) * 0.4;
+    lastMX = t.clientX; lastMY = t.clientY;
+  }
+  e.preventDefault();
+}, { passive: false });
+
+function drawBackground() {
+  const grad = ctx.createRadialGradient(W / 2, H * 0.3, 50, W / 2, H * 0.3, Math.max(W, H));
+  grad.addColorStop(0, '#141a2e');
+  grad.addColorStop(1, '#070a14');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawBase(g) {
+  const topY = g.cy + g.R * 0.92;
+  const baseW = g.R * 1.5;
+  const baseH = g.R * 0.62;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(g.cx, topY + baseH * 0.5 + 8, baseW * 1.02, baseH * 0.34, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fill();
+
+  const grad = ctx.createLinearGradient(g.cx - baseW, topY, g.cx + baseW, topY + baseH);
+  grad.addColorStop(0, '#6b4321');
+  grad.addColorStop(0.5, '#8a5a2b');
+  grad.addColorStop(1, '#4d2e14');
+  ctx.beginPath();
+  ctx.moveTo(g.cx - baseW * 0.92, topY);
+  ctx.lineTo(g.cx + baseW * 0.92, topY);
+  ctx.lineTo(g.cx + baseW, topY + baseH);
+  ctx.lineTo(g.cx - baseW, topY + baseH);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.ellipse(g.cx, topY, baseW * 0.92, baseH * 0.30, 0, 0, Math.PI * 2);
+  const tgrad = ctx.createRadialGradient(g.cx - 40, topY - 10, 5, g.cx, topY, baseW);
+  tgrad.addColorStop(0, '#a06b38');
+  tgrad.addColorStop(1, '#5c3a1c');
+  ctx.fillStyle = tgrad;
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(60,35,15,0.4)';
+  ctx.lineWidth = 1.5;
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(g.cx - baseW * 0.9 + i * baseW * 0.22, topY + baseH * 0.15);
+    ctx.quadraticCurveTo(g.cx - baseW * 0.5 + i * 8, topY + baseH * 0.55, g.cx + baseW * 0.9 + i * baseW * 0.22, topY + baseH * 0.15);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.ellipse(g.cx, topY + baseH, baseW, baseH * 0.30, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#3d2410';
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawPine(x, y, s) {
+  ctx.save();
+  ctx.fillStyle = '#5a3a1c';
+  ctx.fillRect(x - s * 0.09, y - s * 0.05, s * 0.18, s * 0.22);
+  const colors = ['#1f4d2a', '#256b34', '#2e7d3e'];
+  for (let i = 0; i < 3; i++) {
+    const ly = y - s * 0.05 - i * s * 0.32;
+    const lw = s * (0.9 - i * 0.2);
+    ctx.beginPath();
+    ctx.moveTo(x - lw / 2, ly);
+    ctx.lineTo(x, ly - s * 0.42);
+    ctx.lineTo(x + lw / 2, ly);
+    ctx.closePath();
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - lw / 2, ly);
+    ctx.lineTo(x, ly - s * 0.42);
+    ctx.lineTo(x - lw * 0.15, ly - s * 0.18);
+    ctx.lineTo(x - lw * 0.35, ly - s * 0.06);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(230,240,255,0.75)';
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(x, y - s * 1.15, s * 0.08, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(230,240,255,0.9)';
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCabin(x, y, w, h) {
+  ctx.save();
+  const grad = ctx.createLinearGradient(x - w / 2, y, x + w / 2, y + h);
+  grad.addColorStop(0, '#7a4a24');
+  grad.addColorStop(1, '#5c3416');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x - w / 2, y, w, h);
+  ctx.strokeStyle = 'rgba(40,20,8,0.5)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, y + h * i / 4);
+    ctx.lineTo(x + w / 2, y + h * i / 4);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(x - w * 0.6, y);
+  ctx.lineTo(x, y - h * 0.6);
+  ctx.lineTo(x + w * 0.6, y);
+  ctx.closePath();
+  ctx.fillStyle = '#3a2a2a';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x - w * 0.6, y);
+  ctx.lineTo(x, y - h * 0.6);
+  ctx.lineTo(x + w * 0.6, y);
+  ctx.lineTo(x + w * 0.55, y - h * 0.12);
+  ctx.quadraticCurveTo(x, y - h * 0.34, x - w * 0.55, y - h * 0.12);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(235,243,255,0.9)';
+  ctx.fill();
+  ctx.fillStyle = '#2e1a0c';
+  ctx.fillRect(x - w * 0.14, y + h * 0.35, w * 0.28, h * 0.65);
+  const wx = x + w * 0.16, wy = y + h * 0.18, ws = h * 0.28;
+  ctx.fillStyle = 'rgba(255,190,90,0.95)';
+  ctx.fillRect(wx - ws / 2, wy - ws / 2, ws, ws);
+  ctx.shadowColor = 'rgba(255,170,60,0.9)';
+  ctx.shadowBlur = 18;
+  ctx.fillRect(wx - ws / 2, wy - ws / 2, ws, ws);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#2e1a0c';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(wx - ws / 2, wy - ws / 2, ws, ws);
+  ctx.beginPath();
+  ctx.moveTo(wx, wy - ws / 2); ctx.lineTo(wx, wy + ws / 2);
+  ctx.moveTo(wx - ws / 2, wy); ctx.lineTo(wx + ws / 2, wy);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawScene(g) {
+  const groundY = g.cy + g.R * 0.62;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(g.cx, g.cy, g.R * 0.985, 0, Math.PI * 2);
+  ctx.clip();
+
+  const ig = ctx.createRadialGradient(g.cx, g.cy - g.R * 0.2, 10, g.cx, g.cy, g.R);
+  ig.addColorStop(0, 'rgba(120,150,210,0.35)');
+  ig.addColorStop(1, 'rgba(20,30,60,0.15)');
+  ctx.fillStyle = ig;
+  ctx.fillRect(g.cx - g.R, g.cy - g.R, g.R * 2, g.R * 2);
+
+  ctx.beginPath();
+  ctx.moveTo(g.cx - g.R * 1.2, groundY + g.R * 0.3);
+  ctx.quadraticCurveTo(g.cx, groundY - g.R * 0.12, g.cx + g.R * 1.2, groundY + g.R * 0.3);
+  ctx.lineTo(g.cx + g.R * 1.2, g.cy + g.R * 1.5);
+  ctx.lineTo(g.cx - g.R * 1.2, g.cy + g.R * 1.5);
+  ctx.closePath();
+  const gg = ctx.createLinearGradient(0, groundY, 0, g.cy + g.R);
+  gg.addColorStop(0, '#e8f0ff');
+  gg.addColorStop(1, '#b9c8e6');
+  ctx.fillStyle = gg;
+  ctx.fill();
+
+  drawPine(g.cx - g.R * 0.42, groundY - g.R * 0.02, g.R * 0.34);
+  const cw = g.R * 0.42, ch = g.R * 0.32;
+  drawCabin(g.cx + g.R * 0.28, groundY - ch * 0.15, cw, ch);
+
+  ctx.restore();
+}
+
+function updateSnow(g) {
+  swirl *= 0.965;
+  if (swirl < 0.1) swirl = 0;
+
+  const cx = g.cx, cy = g.cy, R = g.R * 0.94;
+  for (let i = 0; i < snow.length; i++) {
+    const p = snow[i];
+    let dx = p.x - cx, dy = p.y - cy;
+    let dist = Math.hypot(dx, dy);
+    if (dist < 0.0001) { dx = Math.random() - 0.5; dy = 0; dist = 0.001; }
+
+    const speed = swirl * 0.9;
+    const tx = -dy / dist, ty = dx / dist;
+    p.vx += tx * speed * 0.12 + (Math.random() - 0.5) * 0.4;
+    p.vy += ty * speed * 0.12 + (Math.random() - 0.5) * 0.4;
+
+    p.vy += 0.035;
+    p.vx += (Math.random() - 0.5) * 0.08;
+    p.vy += (Math.random() - 0.5) * 0.08;
+
+    p.vx *= 0.96;
+    p.vy *= 0.96;
+
+    const sp = Math.hypot(p.vx, p.vy);
+    const maxSp = 6 + swirl * 0.4;
+    if (sp > maxSp) { p.vx = p.vx / sp * maxSp; p.vy = p.vy / sp * maxSp; }
+
+    p.x += p.vx;
+    p.y += p.vy;
+
+    dx = p.x - cx; dy = p.y - cy;
+    dist = Math.hypot(dx, dy);
+    if (dist > R) {
+      const nx = dx / dist, ny = dy / dist;
+      p.x = cx + nx * R;
+      p.y = cy + ny * R;
+      const vn = p.vx * nx + p.vy * ny;
+      if (vn > 0) { p.vx -= 2 * vn * nx; p.vy -= 2 * vn * ny; }
+      p.vx *= 0.6; p.vy *= 0.6;
+    }
+  }
+}
+
+function drawSnow(g) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(g.cx, g.cy, g.R * 0.985, 0, Math.PI * 2);
+  ctx.clip();
+  for (const p of snow) {
+    ctx.globalAlpha = p.opacity * (0.7 + swirl * 0.01);
+    ctx.fillStyle = '#f4f8ff';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawGlassDome(g) {
+  const cx = g.cx, cy = g.cy, R = g.R;
+  ctx.save();
+  const rg = ctx.createRadialGradient(cx, cy, R * 0.95, cx, cy, R * 1.06);
+  rg.addColorStop(0, 'rgba(180,210,255,0.10)');
+  rg.addColorStop(1, 'rgba(180,210,255,0.0)');
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 1.06, 0, Math.PI * 2);
+  ctx.fillStyle = rg;
+  ctx.fill();
+
+  const hg = ctx.createLinearGradient(cx - R * 0.7, cy - R * 0.9, cx + R * 0.6, cy + R * 0.7);
+  hg.addColorStop(0, 'rgba(255,255,255,0.32)');
+  hg.addColorStop(0.35, 'rgba(255,255,255,0.05)');
+  hg.addColorStop(1, 'rgba(255,255,255,0.0)');
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fillStyle = hg;
+  ctx.fill();
+
+  ctx.globalCompositeOperation = 'lighter';
+  const shg = ctx.createLinearGradient(cx - R * 0.6, cy - R * 0.8, cx - R * 0.1, cy - R * 0.2);
+  shg.addColorStop(0, 'rgba(255,255,255,0.0)');
+  shg.addColorStop(0.5, 'rgba(255,255,255,0.75)');
+  shg.addColorStop(1, 'rgba(255,255,255,0.0)');
+  ctx.strokeStyle = shg;
+  ctx.lineWidth = R * 0.06;
+  ctx.beginPath();
+  ctx.arc(cx - R * 0.35, cy - R * 0.35, R * 0.62, Math.PI * 0.95, Math.PI * 1.45);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  const sx = cx - R * 0.42, sy = cy - R * 0.5;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.arc(sx + Math.cos(i) * R * 0.06, sy + Math.sin(i) * R * 0.07, R * 0.02 * (5 - i), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const blg = ctx.createLinearGradient(cx - R * 0.5, cy + R * 0.6, cx + R * 0.5, cy + R * 0.95);
+  blg.addColorStop(0, 'rgba(200,225,255,0.0)');
+  blg.addColorStop(0.5, 'rgba(200,225,255,0.18)');
+  blg.addColorStop(1, 'rgba(200,225,255,0.0)');
+  ctx.strokeStyle = blg;
+  ctx.lineWidth = R * 0.05;
+  ctx.beginPath();
+  ctx.arc(cx, cy + R * 0.15, R * 0.72, Math.PI * 0.12, Math.PI * 0.6);
+  ctx.stroke();
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(190,215,255,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function frame() {
+  const g = globe();
+  drawBackground();
+  updateSnow(g);
+  drawScene(g);
+  drawSnow(g);
+  drawGlassDome(g);
+  drawBase(g);
+  requestAnimationFrame(frame);
+}
+
+initSnow(G);
+window.addEventListener('resize', () => { G = globe(); initSnow(G); });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

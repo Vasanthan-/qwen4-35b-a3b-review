@@ -1,0 +1,103 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="512" height="512" fill="#87CEEB"/>
+  
+  <!-- Sun (Top Right) -->
+  <circle cx="460" cy="60" r="50" fill="#FFD700" opacity="0.9"/>
+
+  <!-- Ground Strip -->
+  <rect x="0" y="380" width="512" height="132" fill="#4CAF50"/>
+
+  <!-- Left Wheel Group -->
+  <g transform="translate(160, 320)">
+    <!-- Spokes (Left) -->
+    <line x1="-70" y1="0" x2="70" y2="0" stroke="#D4AF37" stroke-width="2"/>
+    <line x1="0" y1="-68" x2="0" y2="68" stroke="#D4AF37" stroke-width="2"/>
+    <line x1="-50" y1="-50" x2="50" y2="50" stroke="#D4AF37" stroke-width="2"/>
+    <line x1="50" y1="-50" x2="-50" y2="50" stroke="#D4AF37" stroke-width="2"/>
+    
+    <!-- Tire (Left) -->
+    <circle cx="0" cy="0" r="68" fill="#3E2723"/>
+
+    <!-- Rim & Spoke Center Hub -->
+    <circle cx="0" cy="0" r="5" fill="#D4AF37"/>
+  </g>
+
+  <!-- Right Wheel Group -->
+  <g transform="translate(380, 320)">
+     <!-- Spokes (Right) -->
+    <line x1="-70" y1="0" x2="70" y2="0" stroke="#D4AF37" stroke-width="2"/>
+    <line x1="0" y1="-68" x2="0" y2="68" stroke="#D4AF37" stroke-width="2"/>
+    <line x1="-50" y1="-50" x2="50" y2="50" stroke="#D4AF37" stroke-width="2"/>
+    <line x1="50" y1="-50" x2="-50" y2="50" stroke="#D4AF37" stroke-width="2"/>
+
+     <!-- Tire (Right) -->
+    <circle cx="0" cy="0" r="68" fill="#3E2723"/>
+
+    <!-- Rim & Spoke Center Hub -->
+    <circle cx="0" cy="0" r="5" fill="#D4AF37"/>
+  </g>
+
+  <!-- Bicycle Frame (Red/Orange) -->
+  <!-- Main Triangle Shape -->
+  <path d="M160,280 L390,280 L390,200 Q350,200 340,240 Z" fill="#E74C3C"/> 
+  <!-- Seat Post Area (Connecting to Pelican) -->
+  <path d="M160,280 L160,220 M160,280 Q150,290 140,290" stroke="#E74C3C" fill="none"/>
+
+  <!-- Handlebars & Stem -->
+  <g transform="translate(390, 200)">
+    <circle cx="-60" cy="0" r="8" fill="#D4AF37"/> <!-- Headset cap -->
+    <path d="M-50,-10 Q-60,10 -70,10 L-90,20 Z" stroke="#E74C3C" fill="none" stroke-width="8"/> 
+  </g>
+
+  <!-- Pedals & Crankset -->
+  <circle cx="150" cy="260" r="10" fill="#D4AF37"/> <!-- Center crank hub -->
+  
+  <!-- Left Leg (Front Wheel Side) - Actually, this is the rear wheel side usually. Let's adjust bike logic for visual clarity: Pelican sits on seat post area. -->
+  <g transform="translate(250, 180)"> 
+    <!-- Seat Post connection to frame -->
+     <path d="M-40,-30 L-60,0" stroke="#E74C3C"/> 
+    
+    <!-- Pelican Body (White) - Sitting on the seat post area roughly at x=250 in global coords. 
+         Let's place it centered over the rear wheel axle for stability -->
+  </g>
+
+  <ellipse cx="160" cy="240" rx="70" ry="55" fill="#FFFFFF"/> <!-- Pelican Body -->
+  
+  <!-- Wing (Orange) - Tucked back or near handlebars? Let's put it on the left side of body. -->
+  <path d="M130,260 Q90,240 80,270 Z" fill="#FFA500"/> 
+
+  <!-- Neck & Head (Curve up to Left) -->
+  <ellipse cx="100" cy="220" rx="25" ry="30" fill="#FFFFFF"/>
+
+  <!-- Beak (The Pelican Feature - Long Orange/Yellow Bill) -->
+  <path d="M80,240 L-60,290 Q-70,310 -50,290 Z" fill="#FFD700"/> 
+  <!-- Black Tip of Beak -->
+  <line x1="-60" y1="290" x2="-80" y2="300" stroke="black" stroke-width="4"/>
+
+  <!-- Feet & Pedals Connection (Legs) -->
+  
+  <!-- Left Leg (Front Wheel Side - actually usually rear wheel in this view, but let's make it the right side of bike for visual balance or just standard anatomy. Let's put feet on pedals.) -->
+  <g transform="translate(160, 280)"> 
+    <!-- Pedal Arm 1 (Left) -->
+     <line x1="-45" y1="30" x2="-70" y2="90" stroke="#D4AF37"/>
+     <circle cx="-70" cy="90" r="8" fill="#E6B800"/> <!-- Pedal -->
+
+    <!-- Pelican Left Foot (Webbed) -->
+    <path d="M-5,20 Q-15,40 -30,40 L-35,70 Z" fill="#FFA500"/> 
+  </g>
+
+  <!-- Right Leg / Pedal Arm 2 (Right Side of Bike) -->
+  <line x1="60" y1="-80" x2="90" y2="-40" stroke="#D4AF37"/> <!-- Crank arm up to pedal? No, let's simplify. Pelican sits on seat post area roughly at (250). -->
+  
+  <g transform="translate(260, 180)"> 
+    <!-- Right Leg Connection -->
+     <line x1="-45" y1="30" x2="-70" y2="90" stroke="#D4AF3C"/>
+     <circle cx="-70" cy="90" r="8" fill="#E6B800"/> <!-- Pedal -->
+
+    <!-- Pelican Right Foot (Webbed) -->
+    <path d="M-5,20 Q15,40 30,40 L35,70 Z" fill="#FFA500"/> 
+  </g>
+
+
+</svg>

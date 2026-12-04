@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Interactive Solar System</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; height: 100%; }
+  canvas { display: block; cursor: pointer; }
+  #hud {
+    position: fixed; top: 12px; left: 14px; color: #9fd8ff;
+    font-family: monospace; font-size: 14px; user-select: none;
+    text-shadow: 0 0 6px rgba(80,160,255,.8); pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="hud">Click anywhere to toggle speed &nbsp;|&nbsp; <span id="mode">NORMAL</span></div>
+<canvas id="c"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const modeLabel = document.getElementById('mode');
+
+  let W, H, cx, cy;
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    cx = W / 2; cy = H / 2;
+    buildStars();
+  }
+  window.addEventListener('resize', resize);
+
+  // Safe arc: clamp radius >= 0.5
+  function safeArc(x, y, r, a0, a1) {
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(0.5, r), a0, a1);
+  }
+
+  // ---- Starfield ----
+  let stars = [];
+  function buildStars() {
+    const count = Math.floor((W * H) / 2500);
+    stars = new Array(count);
+    for (let i = 0; i < count; i++) {
+      stars[i] = {
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.4 + 0.3,
+        tw: Math.random() * Math.PI * 2,   // twinkle phase
+        ts: 0.5 + Math.random() * 2        // twinkle speed
+      };
+    }
+  }
+
+  function drawStars(t) {
+    for (const s of stars) {
+      const a = 0.35 + 0.65 * Math.abs(Math.sin(s.tw + t * 0.001 * s.ts));
+      ctx.globalAlpha = a;
+      safeArc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- Planets ----
+  const planets = [
+    { name: 'Mercury', dist: 60,  size: 3.5, speed: 4.15, color: '#b5a7a7', trail: [] },
+    { name: 'Venus',   dist: 90,  size: 5.5, speed: 1.62, color: '#e8c468', trail: [] },
+    { name: 'Earth',   dist: 125, size: 6,   speed: 1.00, color: '#4f9de8', trail: [], moon: true },
+    { name: 'Mars',    dist: 165, size: 4.5, speed: 0.53, color: '#d1603d', trail: [] },
+    { name: 'Jupiter', dist: 230, size: 14,  speed: 0.28, color: '#d9a066', trail: [] },
+    { name: 'Saturn',  dist: 300, size: 12,  speed: 0.20, color: '#e6cf9a', trail: [], ring: true },
+    { name: 'Uranus',  dist: 360, size: 8,   speed: 0.14, color: '#8fd6e0', trail: [] },
+    { name: 'Neptune', dist: 415, size: 8,   speed: 0.10, color: '#4a6fdc', trail: [] }
+  ];
+
+  const TRAIL_MAX = 90;
+  let angleOffset = 0; // randomize start positions
+  planets.forEach(p => p.a = Math.random() * Math.PI * 2);
+
+  // ---- Speed toggle on click ----
+  let fastMode = false;
+  canvas.addEventListener('click', () => {
+    fastMode = !fastMode;
+    modeLabel.textContent = fastMode ? 'FAST ×8' : 'NORMAL';
+    modeLabel.style.color = fastMode ? '#ffd27f' : '#9fd8ff';
+  });
+
+  // ---- Sun glow ----
+  function drawSun(t) {
+    const pulse = 1 + 0.06 * Math.sin(t * 0.003);
+    const R = 26 * pulse;
+
+    // outer glow layers
+    for (let i = 5; i >= 1; i--) {
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * (1 + i * 0.9));
+      g.addColorStop(0, 'rgba(255,200,80,' + (0.16 / i) + ')');
+      g.addColorStop(1, 'rgba(255,120,0,0)');
+      ctx.fillStyle = g;
+      safeArc(cx, cy, R * (1 + i * 0.9), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // core
+    const core = ctx.createRadialGradient(cx - R*0.3, cy - R*0.3, R*0.1, cx, cy, R);
+    core.addColorStop(0, '#fff8d0');
+    core.addColorStop(0.5, '#ffd24a');
+    core.addColorStop(1, '#ff7b00');
+    ctx.fillStyle = core;
+    safeArc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ---- Orbit rings ----
+  function drawOrbits() {
+    ctx.strokeStyle = 'rgba(120,160,255,0.10)';
+    ctx.lineWidth = 1;
+    for (const p of planets) {
+      safeArc(cx, cy, p.dist, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // ---- Planet + trail rendering ----
+  function drawPlanets(dt) {
+    const speedMul = fastMode ? 8 : 1;
+
+    for (const p of planets) {
+      p.a += p.speed * 0.01 * dt * 0.06 * speedMul;
+
+      const x = cx + Math.cos(p.a) * p.dist;
+      const y = cy + Math.sin(p.a) * p.dist;
+
+      // trail
+      p.trail.push({ x, y });
+      if (p.trail.length > TRAIL_MAX) p.trail.shift();
+
+      ctx.lineWidth = 1.5;
+      for (let i = 1; i < p.trail.length; i++) {
+        const alpha = (i / p.trail.length) * 0.45;
+        ctx.strokeStyle = hexWithAlpha(p.color, alpha);
+        safeArc(0, 0, 0.5, 0, 0); // no-op keeps arc clamped usage consistent
+        ctx.beginPath();
+        ctx.moveTo(p.trail[i - 1].x, p.trail[i - 1].y);
+        ctx.lineTo(p.trail[i].x, p.trail[i].y);
+        ctx.stroke();
+      }
+
+      // Saturn ring (behind-ish glow)
+      if (p.ring) {
+        ctx.strokeStyle = 'rgba(230,207,154,0.6)';
+        ctx.lineWidth = 2;
+        safeArc(x, y, p.size + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // planet body with simple shading
+      const g = ctx.createRadialGradient(
+        x - p.size * 0.35, y - p.size * 0.35, p.size * 0.15,
+        x, y, Math.max(0.5, p.size)
+      );
+      g.addColorStop(0, lighten(p.color));
+      g.addColorStop(1, p.color);
+      ctx.fillStyle = g;
+      safeArc(x, y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Earth's moon
+      if (p.moon) {
+        const ma = p.a * 6 + t01;
+        const mx = x + Math.cos(ma) * (p.size + 8);
+        const my = y + Math.sin(ma) * (p.size + 8);
+        ctx.fillStyle = '#cfcfcf';
+        safeArc(mx, my, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  let t01 = 0;
+
+  // ---- Color helpers ----
+  function hexWithAlpha(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a.toFixed(3) + ')';
+  }
+  function lighten(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, ((n >> 16) & 255) + 70);
+    const g = Math.min(255, ((n >> 8) & 255) + 70);
+    const b = Math.min(255, (n & 255) + 70);
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+
+  // ---- Main loop @60fps via rAF ----
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(50, now - last); // clamp big gaps (tab switch)
+    last = now;
+    t01 += dt * 0.004 * (fastMode ? 8 : 1);
+
+    // dark space background with subtle fade for motion feel
+    ctx.fillStyle = 'rgba(2,3,12,0.55)';
+    ctx.fillRect(0, 0, W, H);
+
+    drawStars(now);
+    drawOrbits();
+    drawSun(now);
+    drawPlanets(dt);
+
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  // initial full-black fill so first frame isn't transparent
+  ctx.fillStyle = '#02030c';
+  ctx.fillRect(0, 0, W, H);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

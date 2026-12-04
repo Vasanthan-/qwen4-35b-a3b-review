@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Glowing Ball in Rotating Hexagon</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---- Hexagon configuration ----
+const cx = () => W / 2;
+const cy = () => H / 2;
+const hexRadius = () => Math.min(W, H) * 0.35; // center-to-vertex distance
+let hexAngle = 0;
+const hexSpin = 0.5; // radians per second
+
+// ---- Ball configuration ----
+const ball = { x: 0, y: 0, vx: 200, vy: 0, r: 18 };
+
+const gravity   = 950;    // px/s^2
+const restitution = 0.86; // normal velocity retained on bounce
+const airFriction = 0.994;// velocity damping each frame
+const wallFriction = 0.94;// tangential velocity retained on bounce
+
+function resetBall() {
+  ball.x = cx();
+  ball.y = cy() - hexRadius() * 0.4;
+  ball.vx = 220;
+  ball.vy = 0;
+}
+resetBall();
+
+// ---- Hexagon vertices at a given rotation angle ----
+function getVertices(angle) {
+  const verts = [];
+  const R = hexRadius();
+  for (let i = 0; i < 6; i++) {
+    const a = angle + i * Math.PI / 3;
+    verts.push({
+      x: cx() + R * Math.cos(a),
+      y: cy() + R * Math.sin(a)
+    });
+  }
+  return verts;
+}
+
+// ---- Physics update ----
+function update(dt) {
+  // Gravity
+  ball.vy += gravity * dt;
+
+  // Air friction (frame-rate independent damping)
+  const damp = Math.pow(airFriction, dt * 60);
+  ball.vx *= damp;
+  ball.vy *= damp;
+
+  // Integrate position
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+
+  // Rotate the hexagon
+  hexAngle += hexSpin * dt;
+
+  // Resolve collisions against each of the 6 walls
+  const verts = getVertices(hexAngle);
+  for (let i = 0; i < 6; i++) {
+    const A = verts[i];
+    const B = verts[(i + 1) % 6];
+
+    const ex = B.x - A.x;
+    const ey = B.y - A.y;
+    const elen = Math.hypot(ex, ey) || 1;
+    let nx = -ey / elen;
+    let ny = ex / elen;
+
+    // Flip normal so it points inward (toward center)
+    if (nx * (cx() - A.x) + ny * (cy() - A.y) < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+
+    // Signed distance from ball center to the wall line (positive = inside)
+    const dist = (ball.x - A.x) * nx + (ball.y - A.y) * ny;
+
+    if (dist < ball.r) {
+      // Push the ball back so it rests exactly at the surface
+      const push = ball.r - dist;
+      ball.x += nx * push;
+      ball.y += ny * push;
+
+      // Velocity component along the inward normal
+      const vn = ball.vx * nx + ball.vy * ny;
+      if (vn < 0) {
+        // Tangential part of velocity
+        const tx = ball.vx - vn * nx;
+        const ty = ball.vy - vn * ny;
+
+        // Reflect & damp normal, apply friction to tangential
+        ball.vx = -vn * restitution * nx + tx * wallFriction;
+        ball.vy = -vn * restitution * ny + ty * wallFriction;
+      }
+    }
+  }
+}
+
+// ---- Rendering ----
+function draw() {
+  // Trail fade for a motion-glow effect
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Glowing hexagon
+  const verts = getVertices(hexAngle);
+  ctx.beginPath();
+  ctx.moveTo(verts[0].x, verts[0].y);
+  for (let i = 1; i < 6; i++) ctx.lineTo(verts[i].x, verts[i].y);
+  ctx.closePath();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = '#0ea5e9';
+  ctx.shadowBlur = 22;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Glowing ball with radial gradient
+  const grad = ctx.createRadialGradient(ball.x, ball.y, 2, ball.x, ball.y, ball.r * 2.6);
+  grad.addColorStop(0, '#fff7cc');
+  grad.addColorStop(0.45, '#ffd166');
+  grad.addColorStop(1, 'rgba(255, 130, 0, 0)');
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.r * 2.6, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.shadowColor = '#ff9500';
+  ctx.shadowBlur = 34;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// ---- Main loop (targeting 60fps) ----
+let last = performance.now();
+function loop(now) {
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.033) dt = 0.033; // clamp for stability
+
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

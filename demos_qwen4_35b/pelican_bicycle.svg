@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect x="0" y="0" width="800" height="600" fill="#eaf6fd"/>
+  <rect x="0" y="552" width="800" height="48" fill="#b7d9a8"/>
+  <ellipse cx="405" cy="556" rx="250" ry="9" fill="#93bd85"/>
+
+  <!-- rear wheel -->
+  <circle cx="250" cy="470" r="86" fill="none" stroke="#2c3e50" stroke-width="11"/>
+  <circle cx="250" cy="470" r="76" fill="none" stroke="#aab7b8" stroke-width="5"/>
+  <path d="M250 394 L250 546 M174 470 L326 470 M196 416 L304 524 M304 416 L196 524" stroke="#95a5a6" stroke-width="3"/>
+  <circle cx="250" cy="470" r="8" fill="#2c3e50"/>
+
+  <!-- front wheel -->
+  <circle cx="560" cy="470" r="86" fill="none" stroke="#2c3e50" stroke-width="11"/>
+  <circle cx="560" cy="470" r="76" fill="none" stroke="#aab7b8" stroke-width="5"/>
+  <path d="M560 394 L560 546 M484 470 L636 470 M506 416 L614 524 M614 416 L506 524" stroke="#95a5a6" stroke-width="3"/>
+  <circle cx="560" cy="470" r="8" fill="#2c3e50"/>
+
+  <!-- frame -->
+  <path d="M250 470 L395 460 M395 460 L358 332 M395 460 L518 358 M360 342 L512 350 M510 346 L520 360 M518 358 L560 470" fill="none" stroke="#e74c3c" stroke-width="9" stroke-linecap="round"/>
+  <path d="M250 464 L382 450 M250 476 L396 474" stroke="#7f8c8d" stroke-width="2.5" fill="none"/>
+  <circle cx="395" cy="460" r="17" fill="none" stroke="#566573" stroke-width="4"/>
+
+  <!-- crank and pedals -->
+  <path d="M363 426 L395 460 L427 494" fill="none" stroke="#34495e" stroke-width="8" stroke-linecap="round"/>
+  <rect x="348" y="421" width="30" height="9" rx="4" fill="#2c3e50"/>
+  <rect x="412" y="489" width="30" height="9" rx="4" fill="#2c3e50"/>
+
+  <!-- handlebars and saddle -->
+  <path d="M512 348 L505 316 Q503 303 489 306" fill="none" stroke="#2c3e50" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="487" cy="306" r="7" fill="#c0392b"/>
+  <ellipse cx="352" cy="320" rx="27" ry="9" fill="#34495e"/>
+
+  <!-- far leg -->
+  <path d="M330 302 Q346 372 361 418" fill="none" stroke="#ca6f1e" stroke-width="10" stroke-linecap="round"/>
+  <path d="M350 416 L382 422 L352 434 Z" fill="#ca6f1e"/>
+
+  <!-- pelican -->
+  <path d="M262 240 L212 258 L266 278 Z" fill="#dfe9f2"/>
+  <ellipse cx="320" cy="250" rx="72" ry="58" fill="#ffffff"/>
+  <path d="M282 232 Q326 214 352 246 Q322 276 280 258 Z" fill="#d9e7f2"/>
+  <path d="M352 216 Q446 232 484 296 L472 310 Q404 262 344 252 Z" fill="#bcd7ea"/>
+  <path d="M352 208 Q380 176 396 160 L424 178 Q398 206 384 226 Z" fill="#ffffff"/>
+  <circle cx="408" cy="162" r="30" fill="#ffffff"/>
+  <path d="M398 134 L406 118 L414 133 Z" fill="#d9e7f2"/>
+  <path d="M428 148 L534 164 Q540 170 532 175 L430 172 Z" fill="#f5a623"/>
+  <path d="M430 172 Q492 190 530 175 Q514 212 456 208 Q432 198 430 172 Z" fill="#f8c97b"/>
+  <circle cx="416" cy="152" r="5" fill="#2c3e50"/>
+
+  <!-- near leg on pedal -->
+  <path d="M358 296 Q394 400 424 484" fill="none" stroke="#e67e22" stroke-width="10" stroke-linecap="round"/>
+  <path d="M414 484 L452 490 L418 502 Z" fill="#e67e22"/>
+</svg>

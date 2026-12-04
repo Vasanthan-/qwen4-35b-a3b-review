@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Glowing Ball in Rotating Hexagon</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #05060a;
+    overflow: hidden;
+    height: 100%;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // ---------- Simulation constants ----------
+  var GRAVITY = 900;          // px / s^2
+  var RESTITUTION = 0.86;     // bounciness (normal direction)
+  var WALL_FRICTION = 0.985;  // tangential damping on contact
+  var AIR_DRAG = 0.9995;      // per-frame slight drag
+  var HEX_ROT_SPEED = 0.5;    // rad / s
+
+  // ---------- State ----------
+  var hexAngle = 0;
+  var ball = {
+    x: 0, y: -120,
+    vx: 180, vy: 0,
+    r: 14
+  };
+
+  function hexRadius() {
+    return Math.min(canvas.width, canvas.height) * 0.36;
+  }
+
+  // ---------- Hexagon geometry ----------
+  function getHexVertices(cx, cy, R, angle) {
+    var pts = [];
+    for (var i = 0; i < 6; i++) {
+      var a = angle + i * Math.PI / 3;
+      pts.push({ x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) });
+    }
+    return pts;
+  }
+
+  // Closest point on segment AB to point P, plus squared distance
+  function closestPointOnSegment(ax, ay, bx, by, px, py) {
+    var abx = bx - ax;
+    var aby = by - ay;
+    var apx = px - ax;
+    var apy = py - ay;
+    var ab2 = abx * abx + aby * aby;
+    var t = 0;
+    if (ab2 > 0) {
+      t = (apx * abx + apy * aby) / ab2;
+      if (t < 0) t = 0;
+      if (t > 1) t = 1;
+    }
+    var qx = ax + abx * t;
+    var qy = ay + aby * t;
+    var dx = px - qx;
+    var dy = py - qy;
+    return { x: qx, y: qy, d2: dx * dx + dy * dy };
+  }
+
+  // ---------- Physics step ----------
+  function step(dt) {
+    var cx = canvas.width / 2;
+    var cy = canvas.height / 2;
+    var R = hexRadius();
+
+    hexAngle += HEX_ROT_SPEED * dt;
+
+    // Integrate ball (semi-implicit Euler)
+    ball.vy += GRAVITY * dt;
+    ball.vx *= AIR_DRAG;
+    ball.vy *= AIR_DRAG;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+
+    var verts = getHexVertices(cx, cy, R, hexAngle);
+
+    // Collision against each edge (segment) of the rotating hexagon.
+    for (var iter = 0; iter < 3; iter++) {
+      var collided = false;
+
+      for (var i = 0; i < 6; i++) {
+        var a = verts[i];
+        var b = verts[(i + 1) % 6];
+
+        var cp = closestPointOnSegment(a.x, a.y, b.x, b.y, ball.x, ball.y);
+
+        if (cp.d2 < ball.r * ball.r) {
+          // Normal from wall point toward ball center
+          var dist = Math.sqrt(cp.d2);
+          var nx, ny;
+          if (dist > 1e-6) {
+            nx = (ball.x - cp.x) / dist;
+            ny = (ball.y - cp.y) / dist;
+          } else {
+            // Fallback: inward normal of the edge pointing to center
+            var ex = b.x - a.x;
+            var ey = b.y - a.y;
+            nx = ey;
+            ny = -ex;
+            var len = Math.sqrt(nx * nx + ny * ny) || 1;
+            nx /= len;
+            ny /= len;
+            // Ensure normal points toward hexagon center (inward-facing ball side)
+            if ((cx - cp.x) * nx + (cy - cp.y) * ny < 0) {
+              nx = -nx;
+              ny = -ny;
+            }
+          }
+
+          // Push ball out of penetration
+          var overlap = ball.r - dist;
+          ball.x += nx * (overlap + 0.01);
+          ball.y += ny * (overlap + 0.01);
+
+          // Wall velocity at contact point due to rotation: v = omega x r
+          var rx = cp.x - cx;
+          var ry = cp.y - cy;
+          var wallVx = -HEX_ROT_SPEED * ry;
+          var wallVy = HEX_ROT_SPEED * rx;
+
+          // Relative velocity of ball w.r.t. wall
+          var relVx = ball.vx - wallVx;
+          var relVy = ball.vy - wallVy;
+
+          var vn = relVx * nx + relVy * ny;
+
+          if (vn < 0) {
+            // Decompose relative velocity into normal & tangential parts
+            var vnx = vn * nx;
+            var vny = vn * ny;
+            var tx = relVx - vnx;
+            var ty = relVy - vny;
+
+            // Reflect: reverse & scale normal, damp tangent (friction)
+            var newRelX = tx * WALL_FRICTION - vnx * RESTITUTION;
+            var newRelY = ty * WALL_FRICTION - vny * RESTITUTION;
+
+            ball.vx = wallVx + newRelX;
+            ball.vy = wallVy + newRelY;
+          }
+
+          collided = true;
+        }
+      }
+
+      if (!collided) break;
+    }
+
+    // Safety: keep ball inside hexagon circumradius (in case of tunneling)
+    var dx0 = ball.x - cx;
+    var dy0 = ball.y - cy;
+    var dCenter = Math.sqrt(dx0 * dx0 + dy0 * dy0);
+    if (dCenter > R - ball.r && dCenter > 0) {
+      // Only clamp if somehow far outside the inscribed region badly
+      var maxD = R * 0.9;
+      if (dCenter > maxD) {
+        ball.x = cx + dx0 / dCenter * maxD;
+        ball.y = cy + dy0 / dCenter * maxD;
+        ball.vx *= -0.5;
+        ball.vy *= -0.5;
+      }
+    }
+  }
+
+  // ---------- Rendering ----------
+  function draw() {
+    var cx = canvas.width / 2;
+    var cy = canvas.height / 2;
+    var R = hexRadius();
+
+    // Dark background with subtle trail fade
+    ctx.fillStyle = "rgba(5, 6, 10, 0.35)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    var verts = getHexVertices(cx, cy, R, hexAngle);
+
+    // Hexagon glow stroke
+    ctx.save();
+    ctx.shadowColor = "#4fc3f7";
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = "#69d2ff";
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(verts[0].x, verts[0].y);
+    for (var i = 1; i < 6; i++) {
+      ctx.lineTo(verts[i].x, verts[i].y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    // Faint hexagon fill
+    ctx.fillStyle = "rgba(79, 195, 247, 0.03)";
+    ctx.fill();
+
+    // Ball glow (radial gradient halo)
+    var glowR = ball.r * 4;
+    var grad = ctx.createRadialGradient(ball.x, ball.y, ball.r * 0.2, ball.x, ball.y, glowR);
+    grad.addColorStop(0, "rgba(255, 170, 60, 0.9)");
+    grad.addColorStop(0.3, "rgba(255, 110, 40, 0.35)");
+    grad.addColorStop(1, "rgba(255, 80, 20, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ball core
+    var coreGrad = ctx.createRadialGradient(
+      ball.x - ball.r * 0.35, ball.y - ball.r * 0.35, ball.r * 0.1,
+      ball.x, ball.y, ball.r
+    );
+    coreGrad.addColorStop(0, "#fff6d8");
+    coreGrad.addColorStop(0.5, "#ffb347");
+    coreGrad.addColorStop(1, "#ff6a00");
+    ctx.save();
+    ctx.shadowColor = "#ff9a3c";
+    ctx.shadowBlur = 25;
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------- Main loop (fixed timestep physics + rAF render) ----------
+  var lastTime = performance.now();
+  var accumulator = 0;
+  var FIXED_DT = 1 / 240; // small substeps for stable collisions
+
+  function frame(now) {
+    var dt = (now - lastTime) / 1000;
+    lastTime = now;
+    if (dt > 0.1) dt = 0.1; // avoid spiral of death after tab switch
+
+    accumulator += dt;
+    while (accumulator >= FIXED_DT) {
+      step(FIXED_DT);
+      accumulator -= FIXED_DT;
+    }
+
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

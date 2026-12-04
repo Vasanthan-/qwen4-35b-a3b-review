@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Glowing Ball in Rotating Hexagon</title>
+<style>
+  body { margin: 0; overflow: hidden; background-color: #111; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+
+<canvas id="simCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+// Configuration & State
+let width, height, cx, cy;
+let hexRadius = 300;
+let rotationSpeed = 0.015; // Radians per frame
+let time = 0;
+
+// Ball Physics
+const ball = {
+    x: 0, y: 0,
+    vx: (Math.random() - 0.5) * 20, vy: (Math.random() - 0.5) * 10, // Initial random velocity
+    radius: 15,
+    mass: 1,
+    
+    updatePhysics: function() {
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Gravity
+        this.vy += 0.4; 
+
+        // Friction (Air resistance) & Bounciness (Restitution)
+        const friction = 1 - 0.02; 
+        const restitution = 0.95; 
+        
+        this.vx *= Math.pow(friction, 6); // Apply per frame roughly
+        this.vy *= Math.pow(friction, 6);
+
+        // Wall Collision Resolution (Hexagon Walls)
+        checkWallCollisions();
+    },
+    
+    draw: function() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius + 2, 0, Math.PI * 2);
+        
+        // Glow Effect
+        ctx.shadowBlur = 15;
+        ctx.fillStyle = '#fff'; 
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.lineWidth = 3;
+
+        ctx.fill();
+        ctx.stroke();
+        
+        // Reset shadow for other elements if needed (optional optimization)
+        ctx.shadowBlur = 0; 
+    }
+};
+
+function checkWallCollisions() {
+    const vertices = getHexagonVertices(hexRadius, time);
+    
+    for (let i = 0; i < vertices.length; i++) {
+        let p1 = vertices[i];
+        let p2 = vertices[(i + 1) % vertices.length]; // Wrap around to first vertex
+
+        // Vector of the wall segment
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        
+        // Normal vector (perpendicular). 
+        // For a counter-clockwise hexagon, inward normal is (-dy, dx) normalized.
+        let nx = -dy;
+        let ny = dx;
+
+        // Normalize the normal to ensure consistent distance calculation regardless of wall length
+        const len = Math.sqrt(nx * nx + ny * ny);
+        if (len === 0) continue; 
+        
+        nx /= len; 
+        ny /= len; 
+
+        // Distance from center point (cx, cy) to this infinite line.
+        // Using the dot product of vector(p1 - cx,cy) and normal(nx,ny).
+        const distToCenter = p1.x * nx + p1.y * ny - (cx * nx + cy * ny);
+
+        // Distance from ball center to wall plane
+        const dxBall = ball.x - p1.x;
+        const dyBall = ball.y - p1.y;
+        
+        let distToWall = dxBall * nx + dyBall * ny;
+
+        // If the distance is less than radius, we are colliding. 
+        // Note: We check if it's on the "inside" side of the wall relative to center logic or simply closest approach.
+        // Since hexagon contains origin and normal points inward (towards 0,0), distToCenter should be positive for inside walls?
+        // Actually simpler: Just calculate distance from ball to line segment. If < radius + padding -> Collision.
+
+        if (distToWall <= ball.radius) {
+            // Resolve collision
+            
+            // 1. Reflect Velocity Vector across Normal
+            const dot = ball.vx * nx + ball.vy * ny;
+            
+            ball.vx -= 2 * dot * nx;
+            ball.vy -= 2 * dot * ny;
+
+            // Add energy from rotation (optional, makes it fun)
+            // if the wall is moving towards us
+            
+            // 2. Push Ball out of wall to prevent sticking
+            const overlap = ball.radius - distToWall + 1; 
+            ball.x += nx * overlap;
+            ball.y += ny * overlap;
+
+            // Apply restitution (bounciness) on velocity magnitude relative to normal speed? 
+            // Simple approach: multiply by restitution factor.
+            ball.vx *= 0.95;
+            ball.vy *= 0.95;
+        }
+    }
+}
+
+function getHexagonVertices(radius, angleOffset) {
+    const vertices = [];
+    for (let i = 0; i < 6; i++) {
+        // Angle increases with time to simulate rotation
+        let theta = angleOffset + i * Math.PI / 3; 
+        vertices.push({
+            x: cx + radius * Math.cos(theta),
+            y: cy + radius * Math.sin(theta)
+        });
+    }
+    return vertices;
+}
+
+function init() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    
+    // Center the simulation
+    cx = width / 2; 
+    cy = height / 3; 
+    
+    ball.x = cx + (Math.random()-0.5)*100;
+    ball.y = cy - 50;
+
+    requestAnimationFrame(loop);
+}
+
+function loop() {
+    // Clear Screen with slight fade for motion blur effect? No, clean clear requested usually unless specified. 
+    ctx.fillStyle = '#1a1a24'; // Dark background color
+    ctx.fillRect(0, 0, width, height);
+
+    time += rotationSpeed;
+
+    const vertices = getHexagonVertices(hexRadius, time * Math.PI / 360); // Convert to degrees for visual if needed? No, radians.
+
+    // Draw Hexagon (Glowing)
+    ctx.beginPath();
+    ctx.lineWidth = 5;
+    
+    // Glow settings for hexagon stroke
+    ctx.shadowBlur = 20; 
+    ctx.strokeStyle = '#4f6df9'; 
+    
+    if (vertices.length > 0) {
+        ctx.moveTo(vertices[0].x, vertices[0].y);
+        for (let i = 1; i < vertices.length; i++) {
+            ctx.lineTo(vertices[i].x, vertices[i].y);
+        }
+        ctx.closePath();
+    }
+
+    // Draw Hexagon Fill and Stroke
+    ctx.stroke(); 
+    ctx.fillStyle = 'rgba(79, 108, 249, 0.1)';
+    ctx.fill(); 
+
+    ball.updatePhysics();
+    
+    // Reset shadow for next draw call to avoid performance hit on text/other elements if added later
+    ctx.shadowBlur = 0;
+
+    ball.draw();
+
+    requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', () => {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+});
+
+init();
+
+</script>
+</body>
+</html>
